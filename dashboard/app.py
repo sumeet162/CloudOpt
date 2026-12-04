@@ -1,66 +1,105 @@
+from pathlib import Path
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_FILE = BASE_DIR / "data" / "cleaned_resources.csv"
-
+# Page configuration
 st.set_page_config(
     page_title="CloudOpt",
     page_icon="☁️",
     layout="wide"
 )
 
-st.title("☁️ CloudOpt")
-st.subheader("AI-Powered Cloud Cost Optimization Platform")
-st.caption("Cloud infrastructure cost monitoring and optimization")
+# Load data
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = BASE_DIR / "data" / "cleaned_resources.csv"
 
-df = pd.read_csv(DATA_FILE)
+df = pd.read_csv(DATA_PATH)
 
-idle = df[
-    (df["cpu_avg_percent"] < 5) &
-    (df["memory_avg_percent"] < 15) &
-    (df["last_used_days_ago"] >= 7)
+# Convert numeric columns
+numeric_columns = [
+    "cpu_avg_percent",
+    "memory_avg_percent",
+    "estimated_monthly_cost_usd",
+    "last_used_days_ago",
+    "running_hours_30d"
 ]
 
+for column in numeric_columns:
+    df[column] = pd.to_numeric(df[column], errors="coerce")
+
+# Identify idle candidates
+idle_resources = df[
+    df["recommendation"] == "IDLE_CANDIDATE"
+].copy()
+
 total_cost = df["estimated_monthly_cost_usd"].sum()
-potential_savings = idle["estimated_monthly_cost_usd"].sum()
+monthly_savings = idle_resources["estimated_monthly_cost_usd"].sum()
+yearly_savings = monthly_savings * 12
 
-c1, c2, c3, c4 = st.columns(4)
+# Dashboard heading
+st.title("☁️ CloudOpt")
+st.subheader("AI-Powered Cloud Cost Optimization Platform")
 
-c1.metric("Total Monthly Cost", f"${total_cost:,.2f}")
-c2.metric("Potential Savings", f"${potential_savings:,.2f}")
-c3.metric("Idle Candidates", len(idle))
-c4.metric("Total Resources", len(df))
+st.caption(
+    "Analyze cloud resources, identify underutilization "
+    "and discover potential cost savings."
+)
 
-st.divider()
+st.info(
+    "Demo dashboard using simulated AWS resource data. "
+    "All optimization suggestions require manual review."
+)
 
-st.header("Cloud Cost Analysis")
+# KPI metrics
+st.header("📊 Cloud Cost Analysis")
 
-left, right = st.columns(2)
+col1, col2, col3, col4 = st.columns(4)
 
-with left:
-    environment_cost = df.groupby("environment")[
-        "estimated_monthly_cost_usd"
-    ].sum().reset_index()
+col1.metric("Total Monthly Cost", f"${total_cost:,.2f}")
+col2.metric("Potential Monthly Savings", f"${monthly_savings:,.2f}")
+col3.metric("Idle Resource Candidates", len(idle_resources))
+col4.metric("Total Cloud Resources", len(df))
+
+# Savings summary
+st.header("💰 Potential Savings Summary")
+
+col1, col2 = st.columns(2)
+
+col1.metric("Monthly Potential Savings", f"${monthly_savings:,.2f}")
+col2.metric("Yearly Potential Savings", f"${yearly_savings:,.2f}")
+
+# Environment cost chart
+st.header("📈 Cloud Cost Analytics")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    env_cost = (
+        df.groupby("environment", as_index=False)
+        ["estimated_monthly_cost_usd"].sum()
+    )
 
     fig = px.bar(
-        environment_cost,
+        env_cost,
         x="environment",
         y="estimated_monthly_cost_usd",
+        color="environment",
         title="Cost by Environment",
         labels={
             "environment": "Environment",
             "estimated_monthly_cost_usd": "Monthly Cost ($)"
         }
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
-with right:
-    region_cost = df.groupby("region")[
-        "estimated_monthly_cost_usd"
-    ].sum().reset_index()
+with col2:
+    region_cost = (
+        df.groupby("region", as_index=False)
+        ["estimated_monthly_cost_usd"].sum()
+    )
 
     fig = px.pie(
         region_cost,
@@ -68,39 +107,10 @@ with right:
         values="estimated_monthly_cost_usd",
         title="Cost Distribution by AWS Region"
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
-st.divider()
-
-st.header("Idle Resource Detection")
-st.dataframe(
-    idle[
-        [
-            "resource_id",
-            "region",
-            "environment",
-            "cpu_avg_percent",
-            "memory_avg_percent",
-            "estimated_monthly_cost_usd"
-        ]
-    ],
-    use_container_width=True
-)
-
-st.header("Optimization Recommendations")
-
-for _, resource in idle.iterrows():
-    st.warning(
-        f"Review {resource['resource_id']} in "
-        f"{resource['region']}: low utilization detected. "
-        f"Estimated monthly cost: "
-        f"${resource['estimated_monthly_cost_usd']:.2f}"
-    )
-
-st.caption(
-    "Note: Recommendations are based on simulated sample data. "
-    "Verify workload requirements before stopping resources."
-)
+# Resource-wise cost chart
 st.subheader("📊 Resource-wise Monthly Cost")
 
 fig = px.bar(
@@ -117,35 +127,82 @@ fig = px.bar(
 
 st.plotly_chart(fig, use_container_width=True)
 
+# CPU and memory analysis
+st.subheader("📈 CPU vs Memory Utilization")
+
+fig = px.scatter(
+    df,
+    x="cpu_avg_percent",
+    y="memory_avg_percent",
+    color="environment",
+    size="estimated_monthly_cost_usd",
+    hover_name="resource_id",
+    title="Cloud Resource Utilization Analysis",
+    labels={
+        "cpu_avg_percent": "Average CPU Usage (%)",
+        "memory_avg_percent": "Average Memory Usage (%)"
+    }
+)
+
+st.plotly_chart(fig, use_container_width=True)
+
+# Recommendations
 st.header("💡 Cloud Cost Optimization Recommendations")
 
-idle_resources = df[df["recommendation"] == "IDLE_CANDIDATE"]
-total_savings = idle_resources["estimated_monthly_cost_usd"].sum()
+if not idle_resources.empty:
 
-col1, col2 = st.columns(2)
+    st.write(
+        f"CloudOpt identified {len(idle_resources)} "
+        "potentially idle resources for review."
+    )
 
-col1.metric("Monthly Potential Savings", f"${total_savings:.2f}")
-col2.metric("Yearly Potential Savings", f"${total_savings * 12:.2f}")
+    st.dataframe(
+        idle_resources[
+            [
+                "resource_id",
+                "environment",
+                "region",
+                "cpu_avg_percent",
+                "memory_avg_percent",
+                "last_used_days_ago",
+                "estimated_monthly_cost_usd"
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
 
-for _, resource in idle_resources.iterrows():
+    for _, resource in idle_resources.iterrows():
 
-    st.subheader(f"Resource: {resource['resource_id']}")
+        st.subheader(f"Resource: {resource['resource_id']}")
 
-    st.write(f"Provider: {resource['provider']}")
-    st.write(f"Region: {resource['region']}")
-    st.write(f"Environment: {resource['environment']}")
-    st.write(f"CPU Usage: {resource['cpu_avg_percent']}%")
-    st.write(f"Memory Usage: {resource['memory_avg_percent']}%")
-    st.write(f"Last Used: {resource['last_used_days_ago']} days ago")
+        st.write(f"Provider: {resource['provider']}")
+        st.write(f"Environment: {resource['environment']}")
+        st.write(f"Region: {resource['region']}")
+        st.write(f"CPU Usage: {resource['cpu_avg_percent']}%")
+        st.write(f"Memory Usage: {resource['memory_avg_percent']}%")
+        st.write(
+            f"Last Used: {resource['last_used_days_ago']} days ago"
+        )
 
-    cost = resource["estimated_monthly_cost_usd"]
+        cost = resource["estimated_monthly_cost_usd"]
 
-    st.success(f"Potential Monthly Savings: ${cost:.2f}")
+        st.success(
+            f"Potential Monthly Savings: ${cost:.2f}"
+        )
 
-    st.info("Suggested Action: Review this resource for possible shutdown or downsizing.")
+        st.info(
+            "Suggested Action: Review this resource for "
+            "possible shutdown or downsizing."
+        )
 
-    st.divider()
-    st.subheader("📥 Download Optimization Report")
+        st.divider()
+
+else:
+    st.success("No idle resource candidates found.")
+
+# Download report
+st.header("📥 Download Optimization Report")
 
 report = idle_resources.to_csv(index=False).encode("utf-8")
 
@@ -155,3 +212,7 @@ st.download_button(
     file_name="CloudOpt_Optimization_Report.csv",
     mime="text/csv"
 )
+
+# Footer
+st.divider()
+st.caption("CloudOpt | Cloud Cost Optimization Dashboard")
