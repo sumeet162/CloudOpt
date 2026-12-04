@@ -3,6 +3,9 @@ from pathlib import Path
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import sys
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from scripts.recommendation_engine import generate_recommendations
 
 # Page configuration
 st.set_page_config(
@@ -146,60 +149,25 @@ fig = px.scatter(
 
 st.plotly_chart(fig, use_container_width=True)
 
-# Recommendations
-st.header("💡 Cloud Cost Optimization Recommendations")
+# AI Recommendations
+st.header("🤖 AI-Powered Optimization Recommendations")
 
-if not idle_resources.empty:
+ai_recommendations = generate_recommendations(DATA_PATH)
 
-    st.write(
-        f"CloudOpt identified {len(idle_resources)} "
-        "potentially idle resources for review."
-    )
+st.dataframe(
+    ai_recommendations,
+    use_container_width=True,
+    hide_index=True
+)
 
-    st.dataframe(
-        idle_resources[
-            [
-                "resource_id",
-                "environment",
-                "region",
-                "cpu_avg_percent",
-                "memory_avg_percent",
-                "last_used_days_ago",
-                "estimated_monthly_cost_usd"
-            ]
-        ],
-        use_container_width=True,
-        hide_index=True
-    )
+ai_savings = ai_recommendations[
+    "potential_monthly_savings_usd"
+].sum()
 
-    for _, resource in idle_resources.iterrows():
-
-        st.subheader(f"Resource: {resource['resource_id']}")
-
-        st.write(f"Provider: {resource['provider']}")
-        st.write(f"Environment: {resource['environment']}")
-        st.write(f"Region: {resource['region']}")
-        st.write(f"CPU Usage: {resource['cpu_avg_percent']}%")
-        st.write(f"Memory Usage: {resource['memory_avg_percent']}%")
-        st.write(
-            f"Last Used: {resource['last_used_days_ago']} days ago"
-        )
-
-        cost = resource["estimated_monthly_cost_usd"]
-
-        st.success(
-            f"Potential Monthly Savings: ${cost:.2f}"
-        )
-
-        st.info(
-            "Suggested Action: Review this resource for "
-            "possible shutdown or downsizing."
-        )
-
-        st.divider()
-
-else:
-    st.success("No idle resource candidates found.")
+st.metric(
+    "AI-Identified Potential Monthly Savings",
+    f"${ai_savings:.2f}"
+)
 
 # Download report
 st.header("📥 Download Optimization Report")
