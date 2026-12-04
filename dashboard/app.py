@@ -105,6 +105,12 @@ st.caption(
 st.header("💡 Cloud Cost Optimization Recommendations")
 
 idle_resources = df[df["recommendation"] == "IDLE_CANDIDATE"]
+total_savings = idle_resources["estimated_monthly_cost_usd"].sum()
+
+col1, col2 = st.columns(2)
+
+col1.metric("Monthly Potential Savings", f"${total_savings:.2f}")
+col2.metric("Yearly Potential Savings", f"${total_savings * 12:.2f}")
 
 for _, resource in idle_resources.iterrows():
 
