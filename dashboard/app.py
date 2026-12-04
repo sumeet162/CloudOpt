@@ -101,3 +101,28 @@ st.caption(
     "Note: Recommendations are based on simulated sample data. "
     "Verify workload requirements before stopping resources."
 )
+
+st.header("💡 Cloud Cost Optimization Recommendations")
+
+idle_resources = df[
+    (df["cpu_utilization"] < 5) &
+    (df["memory_utilization"] < 15)
+]
+
+if "days_since_last_used" in df.columns:
+    idle_resources = idle_resources[
+        idle_resources["days_since_last_used"] >= 7
+    ]
+
+for _, resource in idle_resources.iterrows():
+    st.subheader(f"Resource: {resource['resource_id']}")
+
+    st.write(f"Monthly Cost: ${resource['monthly_cost']:.2f}")
+    st.write("Reason: Low CPU and memory utilization.")
+
+    st.success(
+        f"Potential Monthly Savings: ${resource['monthly_cost']:.2f}"
+    )
+
+    st.info("Recommendation: Review this resource for possible shutdown or downsizing.")
+    st.divider()
