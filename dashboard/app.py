@@ -101,6 +101,21 @@ st.caption(
     "Note: Recommendations are based on simulated sample data. "
     "Verify workload requirements before stopping resources."
 )
+st.subheader("📊 Resource-wise Monthly Cost")
+
+fig = px.bar(
+    df,
+    x="resource_id",
+    y="estimated_monthly_cost_usd",
+    color="environment",
+    title="Monthly Cost by Cloud Resource",
+    labels={
+        "resource_id": "Resource ID",
+        "estimated_monthly_cost_usd": "Monthly Cost ($)"
+    }
+)
+
+st.plotly_chart(fig, use_container_width=True)
 
 st.header("💡 Cloud Cost Optimization Recommendations")
 
