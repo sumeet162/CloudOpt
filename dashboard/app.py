@@ -130,3 +130,13 @@ for _, resource in idle_resources.iterrows():
     st.info("Suggested Action: Review this resource for possible shutdown or downsizing.")
 
     st.divider()
+    st.subheader("📥 Download Optimization Report")
+
+report = idle_resources.to_csv(index=False).encode("utf-8")
+
+st.download_button(
+    label="Download CSV Report",
+    data=report,
+    file_name="CloudOpt_Optimization_Report.csv",
+    mime="text/csv"
+)
