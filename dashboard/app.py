@@ -104,25 +104,23 @@ st.caption(
 
 st.header("💡 Cloud Cost Optimization Recommendations")
 
-idle_resources = df[
-    (df["cpu_utilization"] < 5) &
-    (df["memory_utilization"] < 15)
-]
-
-if "days_since_last_used" in df.columns:
-    idle_resources = idle_resources[
-        idle_resources["days_since_last_used"] >= 7
-    ]
+idle_resources = df[df["recommendation"] == "IDLE_CANDIDATE"]
 
 for _, resource in idle_resources.iterrows():
+
     st.subheader(f"Resource: {resource['resource_id']}")
 
-    st.write(f"Monthly Cost: ${resource['monthly_cost']:.2f}")
-    st.write("Reason: Low CPU and memory utilization.")
+    st.write(f"Provider: {resource['provider']}")
+    st.write(f"Region: {resource['region']}")
+    st.write(f"Environment: {resource['environment']}")
+    st.write(f"CPU Usage: {resource['cpu_avg_percent']}%")
+    st.write(f"Memory Usage: {resource['memory_avg_percent']}%")
+    st.write(f"Last Used: {resource['last_used_days_ago']} days ago")
 
-    st.success(
-        f"Potential Monthly Savings: ${resource['monthly_cost']:.2f}"
-    )
+    cost = resource["estimated_monthly_cost_usd"]
 
-    st.info("Recommendation: Review this resource for possible shutdown or downsizing.")
+    st.success(f"Potential Monthly Savings: ${cost:.2f}")
+
+    st.info("Suggested Action: Review this resource for possible shutdown or downsizing.")
+
     st.divider()
